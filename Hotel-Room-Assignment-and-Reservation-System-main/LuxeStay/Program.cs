@@ -106,6 +106,34 @@ app.MapGet("/api/reservations", (HotelService hotel) =>
     return Results.Ok(hotel.GetReservations());
 });
  
+app.MapGet("/api/guests", (HotelService hotelService) =>
+{
+    // ILISI kung lahi ang ngalan sa imong method (pananglitan GetReservations)
+    var reservations = hotelService.GetReservations();
+
+    var guests = reservations
+        // ILISI ang property names kung lahi sa imong Reservastion.cs
+        .GroupBy(r => new { r.GuestName, r.Email })
+        .Select(g => new
+        {
+            name = g.Key.GuestName,
+            email = g.Key.Email,
+            totalReservations = g.Count(),
+            reservations = g
+                .OrderByDescending(r => r.CheckIn)
+                .Select(r => new
+                {
+                    roomNumber = r.RoomNumber,
+                    checkIn = r.CheckIn,
+                    checkOut = r.CheckOut,
+                    status = r.Status
+                })
+        })
+        .OrderBy(g => g.name);
+
+    return Results.Ok(guests);
+});
+
 app.Run();
 
 public record AddRoomRequest(int RoomNumber, string RoomType);
