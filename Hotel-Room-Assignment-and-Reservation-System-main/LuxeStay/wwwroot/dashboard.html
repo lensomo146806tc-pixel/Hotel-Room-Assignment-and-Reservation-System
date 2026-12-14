@@ -308,9 +308,27 @@
                     </div>
                 </div>
 
-                <div class="panel">
+                               <div class="panel">
                     <h3>Registered Guests</h3>
-                    <p class="empty-state">Guest management will be expanded in the next development step.</p>
+
+                    <input type="text" id="guestSearch" class="guest-search"
+                           placeholder="Search guest name...">
+
+                    <div class="guest-table-wrap">
+                        <table class="guest-table">
+                            <thead>
+                                <tr>
+                                    <th>Guest</th>
+                                    <th>Email</th>
+                                    <th>Reservations</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="guestTableBody">
+                                <tr><td colspan="4">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
 
@@ -374,6 +392,7 @@
     </div>
 
     <script src="js/dashboard.js"></script>
+    <script src="js/guests.js"></script>
 
 </body>
 
