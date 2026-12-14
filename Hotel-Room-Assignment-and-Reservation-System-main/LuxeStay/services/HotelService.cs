@@ -5,31 +5,12 @@ namespace LuxeStay.Services;
 
 public class HotelService
 {
-    // The database file is created in the folder where you run "dotnet run" (the LuxeStay folder).
-    private readonly string _connectionString =
-        $"Data Source={Path.Combine(Directory.GetCurrentDirectory(), "luxestay.db")};Foreign Keys=True";
-
     public HotelService()
     {
-        InitializeDatabase();
+        Db.Initialize();
     }
 
-    private SqliteConnection OpenConnection()
-    {
-        var connection = new SqliteConnection(_connectionString);
-        connection.Open();
-        return connection;
-    }
-
-    // Creates the tables (and sample data on first run) from Database/schema.sql.
-    private void InitializeDatabase()
-    {
-        var schemaPath = Path.Combine(AppContext.BaseDirectory, "Database", "schema.sql");
-        using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = File.ReadAllText(schemaPath);
-        command.ExecuteNonQuery();
-    }
+    private static SqliteConnection OpenConnection() => Db.Open();
 
     public List<Room> GetRooms()
     {
