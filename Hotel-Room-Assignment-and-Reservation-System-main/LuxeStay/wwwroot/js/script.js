@@ -154,16 +154,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            showMessage(
-                "Registration form validated! Authentication will be connected in the next part.",
-                "success"
-            );
+            try {
+                const response = await fetch("/api/auth/register", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ fullName, email, password: passwordValue })
+                });
 
-            console.log("Signup details:", {
-                fullName,
-                email
-            });
+                const data = await response.json().catch(() => ({}));
 
+                if (!response.ok) {
+                    showMessage(data.message || "Registration failed.", "error");
+                    return;
+                }
+
+                // Go back to the sign-in form with the email filled in
+                switchMode("login");
+                document.getElementById("email").value = email;
+                showMessage("Account created! Please sign in.", "success");
+
+            } catch (error) {
+                showMessage("Cannot reach the server. Is the app running?", "error");
+            }
 
         } else {
 
@@ -172,19 +184,34 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            showMessage(
-                "Login successful! Redirecting to dashboard...",
-                "success"
-            );
+            try {
+                const response = await fetch("/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email, password: passwordValue })
+                });
 
-            console.log("Login attempt:", email);
+                const data = await response.json().catch(() => ({}));
 
-            // Redirect to the dashboard
-            setTimeout(() => {
-                window.location.href = "dashboard.html";
-            }, 1000);
+                if (!response.ok) {
+                    showMessage(data.message || "Login failed.", "error");
+                    return;
+                }
+
+                // Remember who is signed in (used by the dashboard)
+                sessionStorage.setItem("luxestayUser", JSON.stringify(data.user));
+
+                showMessage("Login successful! Redirecting to dashboard...", "success");
+
+                setTimeout(() => {
+                    window.location.href = "dashboard.html";
+                }, 800);
+
+            } catch (error) {
+                showMessage("Cannot reach the server. Is the app running?", "error");
+            }
         }
- 
+
     });
 
     // Display messages

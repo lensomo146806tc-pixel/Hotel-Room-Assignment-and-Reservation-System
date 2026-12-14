@@ -3,6 +3,15 @@
 
 PRAGMA foreign_keys = ON;
 
+-- Staff accounts for the login / signup pages. Passwords are stored hashed (PBKDF2), never as plain text.
+CREATE TABLE IF NOT EXISTS Users (
+    UserId       INTEGER PRIMARY KEY AUTOINCREMENT,
+    FullName     TEXT    NOT NULL,
+    Email        TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    PasswordHash TEXT    NOT NULL,
+    CreatedAt    TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Room categories and their pricing (mirrors StandardRoom / DeluxeRoom / SuiteRoom)
 CREATE TABLE IF NOT EXISTS RoomTypes (
     TypeId      INTEGER PRIMARY KEY AUTOINCREMENT,
