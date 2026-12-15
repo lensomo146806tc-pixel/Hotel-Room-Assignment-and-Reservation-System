@@ -845,3 +845,20 @@ tbody tr:last-child td {
   padding: 8px 14px; border-radius: 8px; cursor: pointer;
 }
 .guest-btn:hover { background: #226652; }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center; z-index: 1000;
+}
+.modal-box {
+  background: #fff; padding: 28px; border-radius: 14px;
+  width: 420px; max-width: 92%; display: flex; flex-direction: column; gap: 8px;
+}
+.modal-box h3 { margin: 0 0 8px; color: #173d32; }
+.modal-box label { font-size: 13px; color: #666; }
+.modal-box input, .modal-box select {
+  padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px;
+}
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; }
+.guest-btn.cancel { background: #888; }
+.res-error { color: #c0392b; font-size: 13px; min-height: 16px; margin: 4px 0 0; }

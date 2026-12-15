@@ -108,11 +108,11 @@ app.MapGet("/api/reservations", (HotelService hotel) =>
  
 app.MapGet("/api/guests", (HotelService hotelService) =>
 {
-    // ILISI kung lahi ang ngalan sa imong method (pananglitan GetReservations)
+    
     var reservations = hotelService.GetReservations();
 
     var guests = reservations
-        // ILISI ang property names kung lahi sa imong Reservastion.cs
+       
         .GroupBy(r => new { r.GuestName, r.Email })
         .Select(g => new
         {
@@ -134,8 +134,32 @@ app.MapGet("/api/guests", (HotelService hotelService) =>
     return Results.Ok(guests);
 });
 
+// Available rooms for the chosen dates
+app.MapGet("/api/rooms/available", (string checkIn, string checkOut, HotelService hotel) =>
+{
+    return Results.Ok(hotel.GetAvailableRooms(checkIn, checkOut));
+});
+
+// Create a reservation
+app.MapPost("/api/reservations", (NewReservationRequest request, HotelService hotel) =>
+{
+    try
+    {
+        int id = hotel.AddReservation(request.GuestName, request.Email, request.RoomNumber,
+                                      request.CheckIn, request.CheckOut);
+        return Results.Ok(new { message = "Reservation created!", reservationId = id });
+    }
+    catch (Exception ex) when (ex is ArgumentException
+                               || ex is InvalidOperationException
+                               || ex is KeyNotFoundException)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+});
+
 app.Run();
 
 public record AddRoomRequest(int RoomNumber, string RoomType);
+public record NewReservationRequest(string GuestName, string Email, int RoomNumber, string CheckIn, string CheckOut);
 public record RegisterRequest(string FullName, string Email, string Password);
 public record LoginRequest(string Email, string Password);

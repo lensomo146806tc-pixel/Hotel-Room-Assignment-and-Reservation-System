@@ -266,12 +266,10 @@
                 </div>
 
                 <div class="panel">
-                    <div class="panel-heading">
-                        <div>
-                            <h3>Reservation Records</h3>
-                            <p>Current reservation list</p>
-                        </div>
-                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3>Reservation Records</h3>
+                             <button class="guest-btn" id="newReservationBtn">+ New Reservation</button>
+                </div>
 
                     <div class="table-wrapper">
                         <table>
@@ -391,8 +389,39 @@
 
     </div>
 
+    <div class="modal-backdrop" id="reservationModal" style="display:none">
+    <div class="modal-box">
+        <h3>New Reservation</h3>
+
+        <label>Guest name</label>
+        <input type="text" id="resGuestName" placeholder="Full name">
+
+        <label>Email</label>
+        <input type="email" id="resEmail" placeholder="guest@example.com">
+
+        <label>Check-in</label>
+        <input type="date" id="resCheckIn">
+
+        <label>Check-out</label>
+        <input type="date" id="resCheckOut">
+
+        <label>Room</label>
+        <select id="resRoom">
+            <option value="">Select dates first</option>
+        </select>
+
+        <p id="resError" class="res-error"></p>
+
+        <div class="modal-actions">
+            <button class="guest-btn" id="resSaveBtn">Save</button>
+            <button class="guest-btn cancel" id="resCancelBtn">Cancel</button>
+        </div>
+    </div>
+</div>
+
     <script src="js/dashboard.js"></script>
     <script src="js/guests.js"></script>
+    <script src="js/reservations.js"></script>
 
 </body>
 

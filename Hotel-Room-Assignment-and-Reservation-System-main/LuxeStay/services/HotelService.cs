@@ -133,6 +133,114 @@ public class HotelService
         command.ExecuteNonQuery();
     }
 
+    // Rooms nga walay overlapping nga active reservation sa gipili nga dates
+    public List<object> GetAvailableRooms(string checkIn, string checkOut)
+    {
+        var result = new List<object>();
+
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = @"
+            SELECT r.RoomNumber, t.TypeName
+            FROM Rooms r
+            JOIN RoomTypes t ON t.TypeId = r.TypeId
+            WHERE NOT EXISTS (
+                SELECT 1 FROM Reservations x
+                WHERE x.RoomNumber = r.RoomNumber
+                  AND x.Status IN ('Confirmed', 'CheckedIn')
+                  AND $checkIn  < x.CheckOut
+                  AND $checkOut > x.CheckIn
+            )
+            ORDER BY r.RoomNumber";
+        command.Parameters.AddWithValue("$checkIn", checkIn);
+        command.Parameters.AddWithValue("$checkOut", checkOut);
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            result.Add(new
+            {
+                roomNumber = reader.GetInt32(0),
+                type = reader.GetString(1)
+            });
+        }
+
+        return result;
+    }
+
+    public int AddReservation(string guestName, string email, int roomNumber,
+                              string checkIn, string checkOut)
+    {
+        if (string.IsNullOrWhiteSpace(guestName))
+            throw new ArgumentException("Guest name is required.");
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email is required.");
+        if (!DateTime.TryParse(checkIn, out var inDate) ||
+            !DateTime.TryParse(checkOut, out var outDate))
+            throw new ArgumentException("Invalid dates.");
+        if (outDate <= inDate)
+            throw new ArgumentException("Check-out must be after check-in.");
+
+        using var connection = OpenConnection();
+        using var tx = connection.BeginTransaction();
+
+        try
+        {
+            // 1. Hanapa ang guest pinaagi sa email; himoa kung wala pa
+            long guestId;
+            using (var find = connection.CreateCommand())
+            {
+                find.Transaction = tx;
+                find.CommandText = "SELECT GuestId FROM Guests WHERE Email = $email COLLATE NOCASE";
+                find.Parameters.AddWithValue("$email", email.Trim());
+                var existing = find.ExecuteScalar();
+
+                if (existing != null)
+                {
+                    guestId = Convert.ToInt64(existing);
+                }
+                else
+                {
+                    using var insertGuest = connection.CreateCommand();
+                    insertGuest.Transaction = tx;
+                    insertGuest.CommandText =
+                        "INSERT INTO Guests (FullName, Email) VALUES ($name, $email); SELECT last_insert_rowid();";
+                    insertGuest.Parameters.AddWithValue("$name", guestName.Trim());
+                    insertGuest.Parameters.AddWithValue("$email", email.Trim());
+                    guestId = Convert.ToInt64(insertGuest.ExecuteScalar());
+                }
+            }
+
+            // 2. I-insert ang reservation (ang trigger mo-block kung double-booked)
+            long reservationId;
+            using (var insert = connection.CreateCommand())
+            {
+                insert.Transaction = tx;
+                insert.CommandText = @"
+                    INSERT INTO Reservations (GuestId, RoomNumber, CheckIn, CheckOut, Status)
+                    VALUES ($guest, $room, $in, $out, 'Confirmed');
+                    SELECT last_insert_rowid();";
+                insert.Parameters.AddWithValue("$guest", guestId);
+                insert.Parameters.AddWithValue("$room", roomNumber);
+                insert.Parameters.AddWithValue("$in", inDate.ToString("yyyy-MM-dd"));
+                insert.Parameters.AddWithValue("$out", outDate.ToString("yyyy-MM-dd"));
+                reservationId = Convert.ToInt64(insert.ExecuteScalar());
+            }
+
+            tx.Commit();
+            return (int)reservationId;
+        }
+        catch (SqliteException ex) when (ex.Message.Contains("already reserved"))
+        {
+            tx.Rollback();
+            throw new InvalidOperationException("Room is already reserved for those dates.");
+        }
+        catch (SqliteException ex) when (ex.Message.Contains("FOREIGN KEY"))
+        {
+            tx.Rollback();
+            throw new KeyNotFoundException("Room not found.");
+        }
+    }
     private static Room CreateRoom(int roomNumber, string roomType)
     {
         return roomType.ToLower() switch
@@ -142,5 +250,10 @@ public class HotelService
             "suite" => new SuiteRoom(roomNumber),
             _ => throw new ArgumentException("Invalid room type.")
         };
+    }
+
+    internal int AddReservation(object guestName, object email, object roomNumber, object checkIn, object checkOut)
+    {
+        throw new NotImplementedException();
     }
 }
