@@ -241,6 +241,29 @@ public class HotelService
             throw new KeyNotFoundException("Room not found.");
         }
     }
+
+    public void CancelReservation(int reservationId)
+    {
+        using var connection = OpenConnection();
+
+        string? status;
+        using (var check = connection.CreateCommand())
+        {
+            check.CommandText = "SELECT Status FROM Reservations WHERE ReservationId = $id";
+            check.Parameters.AddWithValue("$id", reservationId);
+            status = check.ExecuteScalar() as string;
+        }
+
+        if (status == null)
+            throw new KeyNotFoundException("Reservation not found.");
+        if (status != "Confirmed")
+            throw new InvalidOperationException($"Cannot cancel a reservation that is {status}.");
+
+        using var update = connection.CreateCommand();
+        update.CommandText = "UPDATE Reservations SET Status = 'Cancelled' WHERE ReservationId = $id";
+        update.Parameters.AddWithValue("$id", reservationId);
+        update.ExecuteNonQuery();
+    }
     private static Room CreateRoom(int roomNumber, string roomType)
     {
         return roomType.ToLower() switch
@@ -251,9 +274,5 @@ public class HotelService
             _ => throw new ArgumentException("Invalid room type.")
         };
     }
-
-    internal int AddReservation(object guestName, object email, object roomNumber, object checkIn, object checkOut)
-    {
-        throw new NotImplementedException();
-    }
+    
 }

@@ -157,6 +157,20 @@ app.MapPost("/api/reservations", (NewReservationRequest request, HotelService ho
     }
 });
 
+// Cancel a reservation
+app.MapPost("/api/reservations/{id:int}/cancel", (int id, HotelService hotel) =>
+{
+    try
+    {
+        hotel.CancelReservation(id);
+        return Results.Ok(new { message = "Reservation cancelled." });
+    }
+    catch (Exception ex) when (ex is InvalidOperationException || ex is KeyNotFoundException)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+});
+
 app.Run();
 
 public record AddRoomRequest(int RoomNumber, string RoomType);

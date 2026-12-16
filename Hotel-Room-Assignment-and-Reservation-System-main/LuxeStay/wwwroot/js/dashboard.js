@@ -282,26 +282,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (reservations.length === 0) {
                 reservationTable.innerHTML =
-                    `<tr><td colspan="7">No reservations found.</td></tr>`;
+                    `<tr><td colspan="8">No reservations found.</td></tr>`;
                 return;
             }
 
             reservationTable.innerHTML = reservations.map(item => `
                 <tr>
                     <td>#${item.reservationId}</td>
-                    <td>${item.guestName}</td>
-                    <td>${item.email}</td>
+                    <td>${esc(item.guestName)}</td>
+                    <td>${esc(item.email)}</td>
                     <td>${item.roomNumber}</td>
                     <td>${formatDate(item.checkIn)}</td>
                     <td>${formatDate(item.checkOut)}</td>
-                    <td><span class="status confirmed">${item.status}</span></td>
+                    <td><span class="status ${item.status === "Cancelled" ? "occupied" : "confirmed"}">${item.status}</span></td>
+                    <td>
+                        ${item.status === "Confirmed"
+                            ? `<button class="action-btn" onclick="cancelReservation(${item.reservationId})">Cancel</button>`
+                            : ""}
+                    </td>
                 </tr>
             `).join("");
 
         } catch (error) {
 
             reservationTable.innerHTML =
-                `<tr><td colspan="7">Unable to load reservations.</td></tr>`;
+                `<tr><td colspan="8">Unable to load reservations.</td></tr>`;
 
             console.error(error);
         }
@@ -324,13 +329,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
         recentReservations.innerHTML = reservations.slice(0, 5).map(item => `
             <tr>
-                <td>${item.guestName}</td>
+                <td>${esc(item.guestName)}</td>
                 <td>${item.roomNumber}</td>
                 <td>${formatDate(item.checkIn)}</td>
-                <td><span class="status confirmed">${item.status}</span></td>
+                <td><span class="status ${item.status === "Cancelled" ? "occupied" : "confirmed"}">${item.status}</span></td>
             </tr>
         `).join("");
     }
+
+    function esc(text) {
+    const d = document.createElement("div");
+    d.textContent = text ?? "";
+    return d.innerHTML;
+}
 
     function formatDate(date) {
         return new Date(date).toLocaleDateString("en-PH", {

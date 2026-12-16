@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LuxeStay")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+681e1c60387f33e106a9c0bd53ea338a637f4187")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+62ee1f1a0d70c3e45596c356c25541530296b82a")]
 [assembly: System.Reflection.AssemblyProductAttribute("LuxeStay")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LuxeStay")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

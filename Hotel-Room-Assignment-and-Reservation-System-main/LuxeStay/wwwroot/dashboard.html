@@ -268,8 +268,8 @@
                 <div class="panel">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
                         <h3>Reservation Records</h3>
-                             <button class="guest-btn" id="newReservationBtn">+ New Reservation</button>
-                </div>
+                        <button class="guest-btn" id="newReservationBtn">+ New Reservation</button>
+                    </div>
 
                     <div class="table-wrapper">
                         <table>
@@ -282,12 +282,13 @@
                                     <th>Check In</th>
                                     <th>Check Out</th>
                                     <th>Status</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
 
                             <tbody id="reservationTable">
                                 <tr>
-                                    <td colspan="7">Loading reservations...</td>
+                                    <td colspan="8">Loading reservations...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -306,11 +307,10 @@
                     </div>
                 </div>
 
-                               <div class="panel">
+                <div class="panel">
                     <h3>Registered Guests</h3>
 
-                    <input type="text" id="guestSearch" class="guest-search"
-                           placeholder="Search guest name...">
+                    <input type="text" id="guestSearch" class="guest-search" placeholder="Search guest name...">
 
                     <div class="guest-table-wrap">
                         <table class="guest-table">
@@ -323,7 +323,9 @@
                                 </tr>
                             </thead>
                             <tbody id="guestTableBody">
-                                <tr><td colspan="4">Loading...</td></tr>
+                                <tr>
+                                    <td colspan="4">Loading...</td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -390,34 +392,34 @@
     </div>
 
     <div class="modal-backdrop" id="reservationModal" style="display:none">
-    <div class="modal-box">
-        <h3>New Reservation</h3>
+        <div class="modal-box">
+            <h3>New Reservation</h3>
 
-        <label>Guest name</label>
-        <input type="text" id="resGuestName" placeholder="Full name">
+            <label>Guest name</label>
+            <input type="text" id="resGuestName" placeholder="Full name">
 
-        <label>Email</label>
-        <input type="email" id="resEmail" placeholder="guest@example.com">
+            <label>Email</label>
+            <input type="email" id="resEmail" placeholder="guest@example.com">
 
-        <label>Check-in</label>
-        <input type="date" id="resCheckIn">
+            <label>Check-in</label>
+            <input type="date" id="resCheckIn">
 
-        <label>Check-out</label>
-        <input type="date" id="resCheckOut">
+            <label>Check-out</label>
+            <input type="date" id="resCheckOut">
 
-        <label>Room</label>
-        <select id="resRoom">
-            <option value="">Select dates first</option>
-        </select>
+            <label>Room</label>
+            <select id="resRoom">
+                <option value="">Select dates first</option>
+            </select>
 
-        <p id="resError" class="res-error"></p>
+            <p id="resError" class="res-error"></p>
 
-        <div class="modal-actions">
-            <button class="guest-btn" id="resSaveBtn">Save</button>
-            <button class="guest-btn cancel" id="resCancelBtn">Cancel</button>
+            <div class="modal-actions">
+                <button class="guest-btn" id="resSaveBtn">Save</button>
+                <button class="guest-btn cancel" id="resCancelBtn">Cancel</button>
+            </div>
         </div>
     </div>
-</div>
 
     <script src="js/dashboard.js"></script>
     <script src="js/guests.js"></script>

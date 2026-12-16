@@ -14,7 +14,8 @@
     [nameEl, emailEl, inEl, outEl].forEach(e => (e.value = ""));
     roomEl.innerHTML = '<option value="">Select dates first</option>';
     errEl.textContent = "";
-    inEl.min = new Date().toISOString().split("T")[0];
+    const t = new Date();
+    inEl.min = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
     modal.style.display = "flex";
   }
 
@@ -65,7 +66,8 @@
       }
 
       closeModal();
-      location.reload(); // pinakasayon: i-refresh aron mo-update ang tables
+      document.querySelector('[data-section="reservations"]').click();
+      if (typeof loadGuests === "function") loadGuests();
     } catch (e) {
       errEl.textContent = "Server error: " + e.message;
     }
@@ -77,3 +79,23 @@
   inEl.addEventListener("change", loadAvailableRooms);
   outEl.addEventListener("change", loadAvailableRooms);
 })();
+
+async function cancelReservation(id) {
+  if (!confirm("Cancel reservation #" + id + "?")) return;
+
+  try {
+    const res = await fetch(`/api/reservations/${id}/cancel`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.message || "Failed to cancel reservation.");
+      return;
+    }
+    document.querySelector('[data-section="reservations"]').click();
+    if (typeof loadGuests === "function") loadGuests();
+  } catch (e) {
+    alert("Server error: " + e.message);
+  }
+}
+
+
+
