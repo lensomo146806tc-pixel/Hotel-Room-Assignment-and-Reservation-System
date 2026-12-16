@@ -10,4 +10,8 @@ public class Reservation
     public DateTime CheckIn { get; set; }
     public DateTime CheckOut { get; set; }
     public string Status { get; set; } = "Confirmed";
+
+    public decimal PricePerNight { get; set; }
+    public int Nights { get; set; }
+    public decimal TotalPrice { get; set; }
 }

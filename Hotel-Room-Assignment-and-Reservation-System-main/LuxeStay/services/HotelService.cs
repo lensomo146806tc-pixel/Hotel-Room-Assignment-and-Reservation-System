@@ -48,25 +48,37 @@ public class HotelService
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = @"
-            SELECT ReservationId, GuestName, Email, RoomNumber, CheckIn, CheckOut, Status
-            FROM vw_Reservations
-            ORDER BY ReservationId";
+            SELECT v.ReservationId, v.GuestName, v.Email, v.RoomNumber, v.CheckIn, v.CheckOut, v.Status, t.TypeName
+            FROM vw_Reservations v
+            JOIN Rooms r ON r.RoomNumber = v.RoomNumber
+            JOIN RoomTypes t ON t.TypeId = r.TypeId
+            ORDER BY v.ReservationId";
 
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
+            var checkIn = DateTime.Parse(reader.GetString(4));
+            var checkOut = DateTime.Parse(reader.GetString(5));
+            int roomNumber = reader.GetInt32(3);
+            string typeName = reader.GetString(7);
+
+            decimal pricePerNight = CreateRoom(roomNumber, typeName).CalculatePrice();
+            int nights = Math.Max(1, (checkOut - checkIn).Days);
+
             reservations.Add(new Reservation
             {
                 ReservationId = reader.GetInt32(0),
                 GuestName = reader.GetString(1),
                 Email = reader.GetString(2),
-                RoomNumber = reader.GetInt32(3),
-                CheckIn = DateTime.Parse(reader.GetString(4)),
-                CheckOut = DateTime.Parse(reader.GetString(5)),
-                Status = reader.GetString(6)
+                RoomNumber = roomNumber,
+                CheckIn = checkIn,
+                CheckOut = checkOut,
+                Status = reader.GetString(6),
+                PricePerNight = pricePerNight,
+                Nights = nights,
+                TotalPrice = reader.GetString(6) == "Cancelled" ? 0 : pricePerNight * nights
             });
         }
-
         return reservations;
     }
 

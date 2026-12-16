@@ -282,7 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (reservations.length === 0) {
                 reservationTable.innerHTML =
-                    `<tr><td colspan="8">No reservations found.</td></tr>`;
+                    `<tr><td colspan="11">No reservations found.</td></tr>`;
                 return;
             }
 
@@ -294,6 +294,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td>${item.roomNumber}</td>
                     <td>${formatDate(item.checkIn)}</td>
                     <td>${formatDate(item.checkOut)}</td>
+                    <td>${item.nights}</td>
+                    <td>₱${Number(item.pricePerNight).toLocaleString("en-PH")}</td>
+                    <td><strong>₱${Number(item.totalPrice).toLocaleString("en-PH")}</strong></td>
                     <td><span class="status ${item.status === "Cancelled" ? "occupied" : "confirmed"}">${item.status}</span></td>
                     <td>
                         ${item.status === "Confirmed"
@@ -306,7 +309,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (error) {
 
             reservationTable.innerHTML =
-                `<tr><td colspan="8">Unable to load reservations.</td></tr>`;
+                `<tr><td colspan="11">Unable to load reservations.</td></tr>`;
 
             console.error(error);
         }
