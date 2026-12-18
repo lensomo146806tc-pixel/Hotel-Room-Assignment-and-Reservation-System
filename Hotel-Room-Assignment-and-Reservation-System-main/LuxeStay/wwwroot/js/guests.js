@@ -46,7 +46,7 @@ function renderGuests(list) {
                 <td>${r.nights}</td>
                 <td>₱${Number(r.pricePerNight).toLocaleString("en-PH")}</td>
                 <td>₱${Number(r.total).toLocaleString("en-PH")}</td>
-                <td>${escapeHtml(String(r.status ?? "-"))}</td>
+                <td>${escapeHtml(String(r.status ?? "-").replace("CheckedIn", "Checked in").replace("CheckedOut", "Checked out"))}</td>
               </tr>`).join("")}
           </tbody>
         </table>

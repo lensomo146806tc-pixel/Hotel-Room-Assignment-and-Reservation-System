@@ -863,3 +863,4 @@ tbody tr:last-child td {
 .guest-btn.cancel { background: #888; }
 .res-error { color: #c0392b; font-size: 13px; min-height: 16px; margin: 4px 0 0; }
 .section-heading h2 { display: none; }
+.status.checkedout { background: #eee; color: #666; }

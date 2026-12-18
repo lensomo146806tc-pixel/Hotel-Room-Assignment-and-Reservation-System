@@ -57,19 +57,10 @@ app.MapGet("/api/dashboard/stats", (HotelService hotel) =>
     return Results.Ok(hotel.GetDashboardStats());
 });
 
-// Get all rooms
+// Get all rooms (with current guest / pending check-in)
 app.MapGet("/api/rooms", (HotelService hotel) =>
 {
-    var rooms = hotel.GetRooms().Select(room => new
-    {
-        roomNumber = room.RoomNumber,
-        roomName = room.RoomName,
-        roomType = room.GetType().Name.Replace("Room", ""),
-        price = room.CalculatePrice(),
-        status = room.Status
-    });
-
-    return Results.Ok(rooms);
+    return Results.Ok(hotel.GetRoomBoard());
 });
 
 // Add a room
@@ -188,6 +179,34 @@ app.MapPost("/api/reservations/{id:int}/cancel", (int id, HotelService hotel) =>
     {
         hotel.CancelReservation(id);
         return Results.Ok(new { message = "Reservation cancelled." });
+    }
+    catch (Exception ex) when (ex is InvalidOperationException || ex is KeyNotFoundException)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+});
+
+// Check in
+app.MapPost("/api/reservations/{id:int}/checkin", (int id, HotelService hotel) =>
+{
+    try
+    {
+        hotel.CheckIn(id);
+        return Results.Ok(new { message = "Guest checked in." });
+    }
+    catch (Exception ex) when (ex is InvalidOperationException || ex is KeyNotFoundException)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+});
+
+// Check out
+app.MapPost("/api/reservations/{id:int}/checkout", (int id, HotelService hotel) =>
+{
+    try
+    {
+        hotel.CheckOut(id);
+        return Results.Ok(new { message = "Guest checked out." });
     }
     catch (Exception ex) when (ex is InvalidOperationException || ex is KeyNotFoundException)
     {

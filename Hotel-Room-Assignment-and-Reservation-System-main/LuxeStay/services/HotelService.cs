@@ -12,14 +12,16 @@ public class HotelService
 
     private static SqliteConnection OpenConnection() => Db.Open();
 
-    public List<Room> GetRooms()
+        public List<Room> GetRooms()
     {
         var rooms = new List<Room>();
 
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = @"
-            SELECT r.RoomNumber, t.TypeName, r.IsOccupied
+            SELECT r.RoomNumber, t.TypeName,
+                   EXISTS (SELECT 1 FROM Reservations x
+                           WHERE x.RoomNumber = r.RoomNumber AND x.Status = 'CheckedIn')
             FROM Rooms r
             JOIN RoomTypes t ON t.TypeId = r.TypeId
             ORDER BY r.RoomNumber";
@@ -40,7 +42,6 @@ public class HotelService
 
         return rooms;
     }
-
     public List<Reservation> GetReservations()
     {
         var reservations = new List<Reservation>();
@@ -82,26 +83,28 @@ public class HotelService
         return reservations;
     }
 
-    public object GetDashboardStats()
+        public object GetDashboardStats()
     {
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = @"
             SELECT
                 (SELECT COUNT(*) FROM Rooms),
-                (SELECT COUNT(*) FROM Rooms WHERE IsOccupied = 0),
-                (SELECT COUNT(*) FROM Rooms WHERE IsOccupied = 1),
+                (SELECT COUNT(DISTINCT RoomNumber) FROM Reservations WHERE Status = 'CheckedIn'),
                 (SELECT COUNT(*) FROM Reservations)";
 
         using var reader = command.ExecuteReader();
         reader.Read();
 
+        int total = reader.GetInt32(0);
+        int occupied = reader.GetInt32(1);
+
         return new
         {
-            totalRooms = reader.GetInt32(0),
-            availableRooms = reader.GetInt32(1),
-            occupiedRooms = reader.GetInt32(2),
-            totalReservations = reader.GetInt32(3)
+            totalRooms = total,
+            availableRooms = total - occupied,
+            occupiedRooms = occupied,
+            totalReservations = reader.GetInt32(2)
         };
     }
 
@@ -318,6 +321,127 @@ public class HotelService
                       reader.IsDBNull(2) ? null : reader.GetString(2)));
         }
         return list;
+    }
+
+        // Room board: status, guest nga naa sa sulod, ug reservation nga pwede na i-check-in karon
+    public List<object> GetRoomBoard()
+    {
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+        var list = new List<object>();
+
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = @"
+            SELECT r.RoomNumber, t.TypeName,
+              (SELECT x.ReservationId FROM Reservations x
+                WHERE x.RoomNumber = r.RoomNumber AND x.Status = 'CheckedIn' LIMIT 1),
+              (SELECT g.FullName FROM Reservations x JOIN Guests g ON g.GuestId = x.GuestId
+                WHERE x.RoomNumber = r.RoomNumber AND x.Status = 'CheckedIn' LIMIT 1),
+              (SELECT x.CheckOut FROM Reservations x
+                WHERE x.RoomNumber = r.RoomNumber AND x.Status = 'CheckedIn' LIMIT 1),
+              (SELECT x.ReservationId FROM Reservations x
+                WHERE x.RoomNumber = r.RoomNumber AND x.Status = 'Confirmed'
+                  AND x.CheckIn <= $today AND x.CheckOut > $today
+                ORDER BY x.CheckIn LIMIT 1),
+              (SELECT g.FullName FROM Reservations x JOIN Guests g ON g.GuestId = x.GuestId
+                WHERE x.RoomNumber = r.RoomNumber AND x.Status = 'Confirmed'
+                  AND x.CheckIn <= $today AND x.CheckOut > $today
+                ORDER BY x.CheckIn LIMIT 1)
+            FROM Rooms r
+            JOIN RoomTypes t ON t.TypeId = r.TypeId
+            ORDER BY r.RoomNumber";
+        command.Parameters.AddWithValue("$today", today);
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            int roomNumber = reader.GetInt32(0);
+            string typeName = reader.GetString(1);
+            Room room = CreateRoom(roomNumber, typeName);
+            bool occupied = !reader.IsDBNull(2);
+
+            list.Add(new
+            {
+                roomNumber,
+                roomName = room.RoomName,
+                roomType = typeName,
+                price = room.CalculatePrice(),
+                status = occupied ? "Occupied" : "Available",
+                guest = reader.IsDBNull(3) ? null : reader.GetString(3),
+                until = reader.IsDBNull(4) ? null : reader.GetString(4),
+                occupiedReservationId = reader.IsDBNull(2) ? (int?)null : reader.GetInt32(2),
+                pendingGuest = reader.IsDBNull(6) ? null : reader.GetString(6),
+                pendingReservationId = reader.IsDBNull(5) ? (int?)null : reader.GetInt32(5)
+            });
+        }
+
+        return list;
+    }
+
+    public void CheckIn(int reservationId)
+    {
+        using var connection = OpenConnection();
+
+        string? status = null, checkIn = null, checkOut = null;
+        int roomNumber = 0;
+
+        using (var q = connection.CreateCommand())
+        {
+            q.CommandText = "SELECT Status, RoomNumber, CheckIn, CheckOut FROM Reservations WHERE ReservationId = $id";
+            q.Parameters.AddWithValue("$id", reservationId);
+            using var r = q.ExecuteReader();
+            if (!r.Read())
+                throw new KeyNotFoundException("Reservation not found.");
+            status = r.GetString(0);
+            roomNumber = r.GetInt32(1);
+            checkIn = r.GetString(2);
+            checkOut = r.GetString(3);
+        }
+
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+
+        if (status != "Confirmed")
+            throw new InvalidOperationException($"Cannot check in a reservation that is {status}.");
+        if (string.CompareOrdinal(checkIn, today) > 0)
+            throw new InvalidOperationException($"Too early to check in. Check-in date is {checkIn}.");
+        if (string.CompareOrdinal(checkOut, today) <= 0)
+            throw new InvalidOperationException("This reservation has already ended.");
+
+        using (var busy = connection.CreateCommand())
+        {
+            busy.CommandText = "SELECT COUNT(*) FROM Reservations WHERE RoomNumber = $room AND Status = 'CheckedIn'";
+            busy.Parameters.AddWithValue("$room", roomNumber);
+            if (Convert.ToInt32(busy.ExecuteScalar()) > 0)
+                throw new InvalidOperationException("Room is still occupied by another guest.");
+        }
+
+        using var update = connection.CreateCommand();
+        update.CommandText = "UPDATE Reservations SET Status = 'CheckedIn' WHERE ReservationId = $id";
+        update.Parameters.AddWithValue("$id", reservationId);
+        update.ExecuteNonQuery();
+    }
+
+    public void CheckOut(int reservationId)
+    {
+        using var connection = OpenConnection();
+
+        string? status;
+        using (var q = connection.CreateCommand())
+        {
+            q.CommandText = "SELECT Status FROM Reservations WHERE ReservationId = $id";
+            q.Parameters.AddWithValue("$id", reservationId);
+            status = q.ExecuteScalar() as string;
+        }
+
+        if (status == null)
+            throw new KeyNotFoundException("Reservation not found.");
+        if (status != "CheckedIn")
+            throw new InvalidOperationException("Only a checked-in guest can be checked out.");
+
+        using var update = connection.CreateCommand();
+        update.CommandText = "UPDATE Reservations SET Status = 'CheckedOut' WHERE ReservationId = $id";
+        update.Parameters.AddWithValue("$id", reservationId);
+        update.ExecuteNonQuery();
     }
 
     private static Room CreateRoom(int roomNumber, string roomType)

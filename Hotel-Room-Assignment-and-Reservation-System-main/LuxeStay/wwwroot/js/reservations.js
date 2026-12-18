@@ -80,6 +80,44 @@
   outEl.addEventListener("change", loadAvailableRooms);
 })();
 
+function refreshView() {
+  const active = document.querySelector('.nav-link.active[data-section]');
+  if (active) active.click();
+  if (typeof loadGuests === "function") loadGuests();
+}
+
+async function checkInReservation(id) {
+  if (!confirm("Check in reservation #" + id + "?")) return;
+
+  try {
+    const res = await fetch(`/api/reservations/${id}/checkin`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.message || "Failed to check in.");
+      return;
+    }
+    refreshView();
+  } catch (e) {
+    alert("Server error: " + e.message);
+  }
+}
+
+async function checkOutReservation(id) {
+  if (!confirm("Check out reservation #" + id + "?")) return;
+
+  try {
+    const res = await fetch(`/api/reservations/${id}/checkout`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.message || "Failed to check out.");
+      return;
+    }
+    refreshView();
+  } catch (e) {
+    alert("Server error: " + e.message);
+  }
+}
+
 async function cancelReservation(id) {
   if (!confirm("Cancel reservation #" + id + "?")) return;
 

@@ -115,7 +115,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (error) {
 
             roomTable.innerHTML =
-                `<tr><td colspan="5">Unable to load rooms.</td></tr>`;
+                `<tr><td colspan="6">Unable to load rooms.</td></tr>`;
 
             console.error(error);
         }
@@ -126,13 +126,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (rooms.length === 0) {
             roomTable.innerHTML =
-                `<tr><td colspan="5">No rooms found.</td></tr>`;
+                `<tr><td colspan="6">No rooms found.</td></tr>`;
             return;
         }
 
         roomTable.innerHTML = rooms.map(room => {
 
             const occupied = room.status === "Occupied";
+
+            let guest = "-";
+            if (occupied) {
+                guest = `${esc(room.guest)}<br><small>until ${formatDate(room.until)}</small>`;
+            } else if (room.pendingGuest) {
+                guest = `<small>Reserved: ${esc(room.pendingGuest)}</small>`;
+            }
+
+            let action = "-";
+            if (occupied) {
+                action = `<button class="action-btn" onclick="checkOutReservation(${room.occupiedReservationId})">Check-out</button>`;
+            } else if (room.pendingReservationId) {
+                action = `<button class="action-btn" onclick="checkInReservation(${room.pendingReservationId})">Check-in</button>`;
+            }
 
             return `
                 <tr>
@@ -144,13 +158,8 @@ document.addEventListener("DOMContentLoaded", () => {
                             ${room.status}
                         </span>
                     </td>
-                    <td>
-                        <button class="action-btn assign-btn"
-                            data-room="${room.roomNumber}"
-                            ${occupied ? "disabled" : ""}>
-                            ${occupied ? "Occupied" : "Assign Room"}
-                        </button>
-                    </td>
+                    <td>${guest}</td>
+                    <td>${action}</td>
                 </tr>
             `;
         }).join("");
@@ -167,42 +176,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const filtered = rooms.filter(room =>
             String(room.roomNumber).includes(search) ||
             room.roomName.toLowerCase().includes(search) ||
-            room.status.toLowerCase().includes(search)
+            room.status.toLowerCase().includes(search) ||
+            (room.guest || "").toLowerCase().includes(search)
         );
 
         displayRooms(filtered);
-    });
-
-    // ASSIGN ROOM
-    roomTable.addEventListener("click", async event => {
-
-        const button = event.target.closest(".assign-btn");
-
-        if (!button || button.disabled) return;
-
-        const roomNumber = button.dataset.room;
-
-        if (!confirm(`Assign room ${roomNumber}?`)) return;
-
-        try {
-
-            const response = await fetch(
-                `${API}/rooms/${roomNumber}/assign`,
-                { method: "POST" }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok) throw new Error(result.message);
-
-            alert(result.message);
-
-            await loadRooms();
-            await loadDashboard();
-
-        } catch (error) {
-            alert(error.message);
-        }
     });
 
     // OPEN AND CLOSE MODAL
@@ -297,11 +275,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td>${item.nights}</td>
                     <td>₱${Number(item.pricePerNight).toLocaleString("en-PH")}</td>
                     <td><strong>₱${Number(item.totalPrice).toLocaleString("en-PH")}</strong></td>
-                    <td><span class="status ${item.status === "Cancelled" ? "occupied" : "confirmed"}">${item.status}</span></td>
+                    <td><span class="status ${statusClass(item.status)}">${statusLabel(item.status)}</span></td>
                     <td>
                         ${item.status === "Confirmed"
-                            ? `<button class="action-btn" onclick="cancelReservation(${item.reservationId})">Cancel</button>`
-                            : ""}
+                            ? `<button class="action-btn" onclick="checkInReservation(${item.reservationId})">Check-in</button>
+                               <button class="action-btn" onclick="cancelReservation(${item.reservationId})">Cancel</button>`
+                            : item.status === "CheckedIn"
+                                ? `<button class="action-btn" onclick="checkOutReservation(${item.reservationId})">Check-out</button>`
+                                : ""}
                     </td>
                 </tr>
             `).join("");
@@ -335,16 +316,29 @@ document.addEventListener("DOMContentLoaded", () => {
                 <td>${esc(item.guestName)}</td>
                 <td>${item.roomNumber}</td>
                 <td>${formatDate(item.checkIn)}</td>
-                <td><span class="status ${item.status === "Cancelled" ? "occupied" : "confirmed"}">${item.status}</span></td>
+                <td><span class="status ${statusClass(item.status)}">${statusLabel(item.status)}</span></td>
             </tr>
         `).join("");
+    }
+
+    function statusClass(status) {
+    if (status === "Cancelled") return "occupied";
+    if (status === "CheckedIn") return "available";
+    if (status === "CheckedOut") return "checkedout";
+    return "confirmed";
+    }
+
+    function statusLabel(status) {
+        if (status === "CheckedIn") return "Checked in";
+        if (status === "CheckedOut") return "Checked out";
+        return status;
     }
 
     function esc(text) {
     const d = document.createElement("div");
     d.textContent = text ?? "";
     return d.innerHTML;
-}
+    }
 
     function formatDate(date) {
         return new Date(date).toLocaleDateString("en-PH", {
