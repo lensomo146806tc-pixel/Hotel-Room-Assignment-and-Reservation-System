@@ -276,6 +276,50 @@ public class HotelService
         update.Parameters.AddWithValue("$id", reservationId);
         update.ExecuteNonQuery();
     }
+
+    public void AddGuest(string fullName, string email, string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new ArgumentException("Guest name is required.");
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email is required.");
+
+        using var connection = OpenConnection();
+
+        using (var check = connection.CreateCommand())
+        {
+            check.CommandText = "SELECT COUNT(*) FROM Guests WHERE Email = $email COLLATE NOCASE";
+            check.Parameters.AddWithValue("$email", email.Trim());
+            if (Convert.ToInt32(check.ExecuteScalar()) > 0)
+                throw new InvalidOperationException("A guest with that email already exists.");
+        }
+
+        using var insert = connection.CreateCommand();
+        insert.CommandText = "INSERT INTO Guests (FullName, Email, Phone) VALUES ($name, $email, $phone)";
+        insert.Parameters.AddWithValue("$name", fullName.Trim());
+        insert.Parameters.AddWithValue("$email", email.Trim());
+        insert.Parameters.AddWithValue("$phone", string.IsNullOrWhiteSpace(phone) ? DBNull.Value : phone.Trim());
+        insert.ExecuteNonQuery();
+    }
+
+    // Tanang guests (apil ang walay reservation), gikan sa Guests table
+    public List<(string Name, string Email, string? Phone)> GetAllGuests()
+    {
+        var list = new List<(string, string, string?)>();
+
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT FullName, Email, Phone FROM Guests ORDER BY FullName";
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add((reader.GetString(0), reader.GetString(1),
+                      reader.IsDBNull(2) ? null : reader.GetString(2)));
+        }
+        return list;
+    }
+
     private static Room CreateRoom(int roomNumber, string roomType)
     {
         return roomType.ToLower() switch

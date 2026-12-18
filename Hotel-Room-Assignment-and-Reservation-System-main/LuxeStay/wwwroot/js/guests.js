@@ -10,7 +10,7 @@ async function loadGuests() {
     allGuests = await res.json();
     renderGuests(allGuests);
   } catch (err) {
-    body.innerHTML = `<tr><td colspan="4">Failed to load guests: ${err.message}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="6">Failed to load guests: ${err.message}</td></tr>`;
   }
 }
 
@@ -18,7 +18,7 @@ function renderGuests(list) {
   const body = document.getElementById("guestTableBody");
 
   if (list.length === 0) {
-    body.innerHTML = `<tr><td colspan="4">No guests found.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="6">No guests found.</td></tr>`;
     return;
   }
 
@@ -26,14 +26,16 @@ function renderGuests(list) {
     <tr>
       <td><strong>${escapeHtml(g.name)}</strong></td>
       <td>${escapeHtml(g.email || "-")}</td>
+      <td>${escapeHtml(g.phone || "-")}</td>
       <td>${g.totalReservations}</td>
+      <td><strong>₱${Number(g.totalSpent).toLocaleString("en-PH")}</strong></td>
       <td><button class="guest-btn" onclick="toggleHistory(${i})">View History</button></td>
     </tr>
     <tr id="history-${i}" class="history-row" style="display:none">
-      <td colspan="4">
+      <td colspan="6">
         <table class="history-table">
           <thead>
-            <tr><th>Room</th><th>Check-in</th><th>Check-out</th><th>Status</th></tr>
+            <tr><th>Room</th><th>Check-in</th><th>Check-out</th><th>Nights</th><th>Price / Night</th><th>Total</th><th>Status</th></tr>
           </thead>
           <tbody>
             ${g.reservations.map(r => `
@@ -41,6 +43,9 @@ function renderGuests(list) {
                 <td>${escapeHtml(String(r.roomNumber))}</td>
                 <td>${formatDate(r.checkIn)}</td>
                 <td>${formatDate(r.checkOut)}</td>
+                <td>${r.nights}</td>
+                <td>₱${Number(r.pricePerNight).toLocaleString("en-PH")}</td>
+                <td>₱${Number(r.total).toLocaleString("en-PH")}</td>
                 <td>${escapeHtml(String(r.status ?? "-"))}</td>
               </tr>`).join("")}
           </tbody>
@@ -82,3 +87,56 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+(function () {
+  const modal = document.getElementById("guestModal");
+  const openBtn = document.getElementById("newGuestBtn");
+  if (!modal || !openBtn) return;
+
+  const nameEl = document.getElementById("gName");
+  const emailEl = document.getElementById("gEmail");
+  const phoneEl = document.getElementById("gPhone");
+  const errEl = document.getElementById("gError");
+
+  openBtn.addEventListener("click", () => {
+    [nameEl, emailEl, phoneEl].forEach(e => (e.value = ""));
+    errEl.textContent = "";
+    modal.style.display = "flex";
+  });
+
+  document.getElementById("gCancelBtn").addEventListener("click", () => {
+    modal.style.display = "none";
+  });
+
+  document.getElementById("gSaveBtn").addEventListener("click", async () => {
+    errEl.textContent = "";
+
+    if (!nameEl.value.trim() || !emailEl.value.trim()) {
+      errEl.textContent = "Name and email are required.";
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/guests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: nameEl.value.trim(),
+          email: emailEl.value.trim(),
+          phone: phoneEl.value.trim()
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.message || "Failed to add guest.";
+        return;
+      }
+
+      modal.style.display = "none";
+      loadGuests();
+    } catch (e) {
+      errEl.textContent = "Server error: " + e.message;
+    }
+  });
+})();

@@ -301,6 +301,7 @@
             </section>
 
             <!-- GUESTS -->
+                        <!-- GUESTS -->
             <section class="content-section" id="guests">
                 <div class="section-heading">
                     <div>
@@ -311,7 +312,10 @@
                 </div>
 
                 <div class="panel">
-                    <h3>Registered Guests</h3>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3>Registered Guests</h3>
+                        <button class="guest-btn" id="newGuestBtn">+ Add Guest</button>
+                    </div>
 
                     <input type="text" id="guestSearch" class="guest-search" placeholder="Search guest name...">
 
@@ -321,13 +325,15 @@
                                 <tr>
                                     <th>Guest</th>
                                     <th>Email</th>
+                                    <th>Phone</th>
                                     <th>Reservations</th>
+                                    <th>Total Spent</th>
                                     <th></th>
                                 </tr>
                             </thead>
                             <tbody id="guestTableBody">
                                 <tr>
-                                    <td colspan="4">Loading...</td>
+                                    <td colspan="6">Loading...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -423,6 +429,28 @@
             </div>
         </div>
     </div>
+
+    <div class="modal-backdrop" id="guestModal" style="display:none">
+    <div class="modal-box">
+        <h3>Add Guest</h3>
+
+        <label>Full name</label>
+        <input type="text" id="gName" placeholder="Full name">
+
+        <label>Email</label>
+        <input type="email" id="gEmail" placeholder="guest@example.com">
+
+        <label>Phone (optional)</label>
+        <input type="text" id="gPhone" placeholder="09xx xxx xxxx">
+
+        <p id="gError" class="res-error"></p>
+
+        <div class="modal-actions">
+            <button class="guest-btn" id="gSaveBtn">Save</button>
+            <button class="guest-btn cancel" id="gCancelBtn">Cancel</button>
+        </div>
+    </div>
+</div>
 
     <script src="js/dashboard.js"></script>
     <script src="js/guests.js"></script>

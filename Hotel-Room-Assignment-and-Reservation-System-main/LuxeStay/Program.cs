@@ -105,33 +105,57 @@ app.MapGet("/api/reservations", (HotelService hotel) =>
 {
     return Results.Ok(hotel.GetReservations());
 });
- 
-app.MapGet("/api/guests", (HotelService hotelService) =>
-{
-    
-    var reservations = hotelService.GetReservations();
 
-    var guests = reservations
-       
-        .GroupBy(r => new { r.GuestName, r.Email })
-        .Select(g => new
+app.MapGet("/api/guests", (HotelService hotel) =>
+{
+    var reservations = hotel.GetReservations();
+
+    var guests = hotel.GetAllGuests().Select(g =>
+    {
+        var mine = reservations
+            .Where(r => string.Equals(r.Email, g.Email, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(r => r.CheckIn)
+            .ToList();
+
+        return new
         {
-            name = g.Key.GuestName,
-            email = g.Key.Email,
-            totalReservations = g.Count(),
-            reservations = g
-                .OrderByDescending(r => r.CheckIn)
-                .Select(r => new
-                {
-                    roomNumber = r.RoomNumber,
-                    checkIn = r.CheckIn,
-                    checkOut = r.CheckOut,
-                    status = r.Status
-                })
-        })
-        .OrderBy(g => g.name);
+            name = g.Name,
+            email = g.Email,
+            phone = g.Phone,
+            totalReservations = mine.Count,
+            totalSpent = mine.Where(r => r.Status != "Cancelled").Sum(r => r.TotalPrice),
+            reservations = mine.Select(r => new
+            {
+                roomNumber = r.RoomNumber,
+                checkIn = r.CheckIn,
+                checkOut = r.CheckOut,
+                nights = r.Nights,
+                pricePerNight = r.PricePerNight,
+                total = r.Status == "Cancelled" ? 0 : r.TotalPrice,
+                status = r.Status
+            })
+        };
+    });
 
     return Results.Ok(guests);
+});
+
+// Add a guest
+app.MapPost("/api/guests", (NewGuestRequest request, HotelService hotel) =>
+{
+    try
+    {
+        hotel.AddGuest(request.FullName, request.Email, request.Phone);
+        return Results.Ok(new { message = "Guest added!" });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
 });
 
 // Available rooms for the chosen dates
@@ -146,12 +170,12 @@ app.MapPost("/api/reservations", (NewReservationRequest request, HotelService ho
     try
     {
         int id = hotel.AddReservation(request.GuestName, request.Email, request.RoomNumber,
-                                      request.CheckIn, request.CheckOut);
+                                    request.CheckIn, request.CheckOut);
         return Results.Ok(new { message = "Reservation created!", reservationId = id });
     }
     catch (Exception ex) when (ex is ArgumentException
-                               || ex is InvalidOperationException
-                               || ex is KeyNotFoundException)
+                            || ex is InvalidOperationException
+                            || ex is KeyNotFoundException)
     {
         return Results.BadRequest(new { message = ex.Message });
     }
@@ -175,5 +199,6 @@ app.Run();
 
 public record AddRoomRequest(int RoomNumber, string RoomType);
 public record NewReservationRequest(string GuestName, string Email, int RoomNumber, string CheckIn, string CheckOut);
+public record NewGuestRequest(string FullName, string Email, string? Phone);
 public record RegisterRequest(string FullName, string Email, string Password);
 public record LoginRequest(string Email, string Password);
