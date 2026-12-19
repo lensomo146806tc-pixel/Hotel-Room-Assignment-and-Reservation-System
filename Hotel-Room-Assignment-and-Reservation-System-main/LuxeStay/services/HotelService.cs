@@ -454,5 +454,33 @@ public class HotelService
             _ => throw new ArgumentException("Invalid room type.")
         };
     }
-    
+
+    public object GetReport(string? from, string? to)
+{
+    DateTime start = DateTime.TryParse(from, out var f) ? f : DateTime.MinValue;
+    DateTime end   = DateTime.TryParse(to, out var t) ? t : DateTime.MaxValue;
+
+    var inRange = GetReservations()
+        .Where(r => r.CheckIn >= start && r.CheckIn <= end)
+        .ToList();
+
+    var active = inRange.Where(r => r.Status != "Cancelled").ToList();
+
+    return new
+    {
+        from, to,
+        totalReservations = inRange.Count,
+        confirmed  = inRange.Count(r => r.Status == "Confirmed"),
+        checkedIn  = inRange.Count(r => r.Status == "CheckedIn"),
+        checkedOut = inRange.Count(r => r.Status == "CheckedOut"),
+        cancelled  = inRange.Count(r => r.Status == "Cancelled"),
+        totalNights = active.Sum(r => r.Nights),
+        totalRevenue = active.Sum(r => r.TotalPrice),
+        byRoom = active
+            .GroupBy(r => r.RoomNumber)
+            .Select(g => new { roomNumber = g.Key, bookings = g.Count(), revenue = g.Sum(r => r.TotalPrice) })
+            .OrderByDescending(x => x.revenue)
+    };
+}
+
 }
