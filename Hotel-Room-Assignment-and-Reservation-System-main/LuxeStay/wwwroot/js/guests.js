@@ -133,8 +133,10 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
+      const savedEmail = emailEl.value.trim();
       modal.style.display = "none";
       loadGuests();
+      document.dispatchEvent(new CustomEvent("guest-added", { detail: { email: savedEmail } }));
     } catch (e) {
       errEl.textContent = "Server error: " + e.message;
     }

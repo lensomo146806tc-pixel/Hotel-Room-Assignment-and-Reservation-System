@@ -302,7 +302,6 @@
             </section>
 
             <!-- GUESTS -->
-                        <!-- GUESTS -->
             <section class="content-section" id="guests">
                 <div class="section-heading">
                     <div>
@@ -405,11 +404,12 @@
         <div class="modal-box">
             <h3>New Reservation</h3>
 
-            <label>Guest name</label>
-            <input type="text" id="resGuestName" placeholder="Full name">
-
-            <label>Email</label>
-            <input type="email" id="resEmail" placeholder="guest@example.com">
+            <label>Guest</label>
+            <select id="resGuest">
+                <option value="">Loading guests...</option>
+            </select>
+            <button type="button" class="guest-btn" id="resNewGuestBtn"
+                    style="align-self:flex-start; padding:4px 10px; font-size:12px;">+ New guest</button>
 
             <label>Check-in</label>
             <input type="date" id="resCheckIn">
