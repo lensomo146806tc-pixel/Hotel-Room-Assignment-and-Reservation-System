@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace LuxeStay.Services;
 
-public record AuthUser(int UserId, string FullName, string Email);
+public record AuthUser(int UserId, string FullName, string Email, string Role);
 
 public class AuthService
 {
@@ -36,24 +36,34 @@ public class AuthService
             throw new ArgumentException("Password must contain at least 8 characters.");
 
         using var connection = Db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = @"
-            INSERT INTO Users (FullName, Email, PasswordHash)
-            VALUES ($name, $email, $hash);
-            SELECT last_insert_rowid();";
-        command.Parameters.AddWithValue("$name", fullName);
-        command.Parameters.AddWithValue("$email", email);
-        command.Parameters.AddWithValue("$hash", HashPassword(password));
 
-        try
-        {
-            int userId = Convert.ToInt32(command.ExecuteScalar());
-            return new AuthUser(userId, fullName, email);
-        }
-        catch (SqliteException ex) when (ex.SqliteErrorCode == 19) // SQLITE_CONSTRAINT (duplicate email)
-        {
-            throw new InvalidOperationException("An account with this email already exists.");
-        }
+// Ang unang account mahimong Admin, ang uban Receptionist
+string role;
+using (var count = connection.CreateCommand())
+{
+    count.CommandText = "SELECT COUNT(*) FROM Users";
+    role = Convert.ToInt32(count.ExecuteScalar()) == 0 ? "Admin" : "Receptionist";
+}
+
+using var command = connection.CreateCommand();
+command.CommandText = @"
+    INSERT INTO Users (FullName, Email, PasswordHash, Role)
+    VALUES ($name, $email, $hash, $role);
+    SELECT last_insert_rowid();";
+command.Parameters.AddWithValue("$name", fullName);
+command.Parameters.AddWithValue("$email", email);
+command.Parameters.AddWithValue("$hash", HashPassword(password));
+command.Parameters.AddWithValue("$role", role);
+
+try
+{
+    int userId = Convert.ToInt32(command.ExecuteScalar());
+    return new AuthUser(userId, fullName, email, role);
+}
+catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+{
+    throw new InvalidOperationException("An account with this email already exists.");
+}
     }
 
     // Returns the user if the email and password are correct, otherwise null.
@@ -64,7 +74,7 @@ public class AuthService
 
         using var connection = Db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT UserId, FullName, Email, PasswordHash FROM Users WHERE Email = $email";
+        command.CommandText = "SELECT UserId, FullName, Email, PasswordHash, Role FROM Users WHERE Email = $email";
         command.Parameters.AddWithValue("$email", email);
 
         using var reader = command.ExecuteReader();
@@ -80,7 +90,7 @@ public class AuthService
         if (!VerifyPassword(password, storedHash))
             return null;
 
-        return new AuthUser(reader.GetInt32(0), reader.GetString(1), reader.GetString(2));
+        return new AuthUser(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(4));
     }
 
     // Format: PBKDF2$iterations$salt$hash  (salt and hash are Base64)

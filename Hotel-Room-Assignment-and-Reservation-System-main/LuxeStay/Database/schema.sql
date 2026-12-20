@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS Users (
     FullName     TEXT    NOT NULL,
     Email        TEXT    NOT NULL UNIQUE COLLATE NOCASE,
     PasswordHash TEXT    NOT NULL,
+    Role         TEXT    NOT NULL DEFAULT 'Receptionist',
     CreatedAt    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 

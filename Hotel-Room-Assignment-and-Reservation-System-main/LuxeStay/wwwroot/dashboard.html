@@ -53,26 +53,26 @@
                     Guests
                 </a>
 
-                <a href="#" class="nav-link" data-section="reports">
+                <a href="#" class="nav-link" data-section="reports" data-permission="view_reports">
                     <i class="fa-solid fa-chart-line"></i>
                     Reports
                 </a>
             </nav>
 
             <div class="sidebar-bottom">
-                <a href="index.html" class="nav-link">
+                <a href="index.html" class="nav-link" id="logoutLink">
                     <i class="fa-solid fa-right-from-bracket"></i>
-                    Back to Login
+                    Logout
                 </a>
 
                 <div class="admin-profile">
-                    <div class="admin-avatar">A</div>
-                    <div>
-                        <strong>Administrator</strong>
-                        <small>Hotel Manager</small>
-                    </div>
+                   <div class="admin-avatar" id="userAvatar">A</div>
+                   <div>
+                      <strong id="userName">Loading...</strong>
+                     <small id="userRole"></small>
                 </div>
             </div>
+        </div>
 
         </aside>
 
@@ -99,7 +99,7 @@
 
                 <div class="welcome-banner">
                     <div>
-                        <p>WELCOME BACK, ADMINISTRATOR</p>
+                        <p id="welcomeText">WELCOME BACK</p>
                         <h1>Manage your hotel with ease.</h1>
                         <span>Here's what's happening at LuxeStay today.</span>
                     </div>
@@ -216,7 +216,7 @@
                         <p>Manage your hotel's rooms and availability.</p>
                     </div>
 
-                    <button class="primary-btn" id="openRoomModal">
+                    <button class="primary-btn" id="openRoomModal" data-permission="manage_rooms">
                         <i class="fa-solid fa-plus"></i> Add New Room
                     </button>
                 </div>
@@ -505,6 +505,7 @@
     <script src="js/guests.js"></script>
     <script src="js/reservations.js"></script>
     <script src="js/reports.js"></script>
+    <script src="js/auth.js"></script>
 
 </body>
 
