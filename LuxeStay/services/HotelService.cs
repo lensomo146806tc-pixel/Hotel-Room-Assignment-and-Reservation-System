@@ -282,10 +282,7 @@ public class HotelService
 
     public void AddGuest(string fullName, string email, string? phone)
     {
-        if (string.IsNullOrWhiteSpace(fullName))
-            throw new ArgumentException("Guest name is required.");
-        if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Email is required.");
+        ValidateGuest(fullName, email);
 
         using var connection = OpenConnection();
 
@@ -510,6 +507,7 @@ public class HotelService
         cancelled  = inRange.Count(r => r.Status == "Cancelled"),
         totalNights = active.Sum(r => r.Nights),
         totalRevenue = active.Sum(r => r.TotalPrice),
+        reservations = inRange,
         byRoom = active
             .GroupBy(r => r.RoomNumber)
             .Select(g => new { roomNumber = g.Key, bookings = g.Count(), revenue = g.Sum(r => r.TotalPrice) })
