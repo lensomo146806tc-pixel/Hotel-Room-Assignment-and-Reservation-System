@@ -305,23 +305,57 @@ public class HotelService
         insert.ExecuteNonQuery();
     }
 
-    // Tanang guests (apil ang walay reservation), gikan sa Guests table
-    public List<(string Name, string Email, string? Phone)> GetAllGuests()
+        private static void ValidateGuest(string fullName, string email)
     {
-        var list = new List<(string, string, string?)>();
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new ArgumentException("Guest name is required.");
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email is required.");
+    }
+
+    public void UpdateGuest(int guestId, string fullName, string email, string? phone)
+    {
+        ValidateGuest(fullName, email);
 
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT FullName, Email, Phone FROM Guests ORDER BY FullName";
 
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
+        // The new email must not belong to a different guest
+        using (var check = connection.CreateCommand())
         {
-            list.Add((reader.GetString(0), reader.GetString(1),
-                      reader.IsDBNull(2) ? null : reader.GetString(2)));
+            check.CommandText = "SELECT COUNT(*) FROM Guests WHERE Email = $email COLLATE NOCASE AND GuestId <> $id";
+            check.Parameters.AddWithValue("$email", email.Trim());
+            check.Parameters.AddWithValue("$id", guestId);
+            if (Convert.ToInt32(check.ExecuteScalar()) > 0)
+                throw new InvalidOperationException("Another guest already uses that email.");
         }
-        return list;
+
+        using var update = connection.CreateCommand();
+        update.CommandText = "UPDATE Guests SET FullName = $name, Email = $email, Phone = $phone WHERE GuestId = $id";
+        update.Parameters.AddWithValue("$name", fullName.Trim());
+        update.Parameters.AddWithValue("$email", email.Trim());
+        update.Parameters.AddWithValue("$phone", string.IsNullOrWhiteSpace(phone) ? DBNull.Value : phone.Trim());
+        update.Parameters.AddWithValue("$id", guestId);
+
+        if (update.ExecuteNonQuery() == 0)
+            throw new KeyNotFoundException("Guest not found.");
     }
+    // Tanang guests (apil ang walay reservation), gikan sa Guests table
+    public List<(int Id, string Name, string Email, string? Phone)> GetAllGuests()
+{
+    var list = new List<(int, string, string, string?)>();
+
+    using var connection = OpenConnection();
+    using var command = connection.CreateCommand();
+    command.CommandText = "SELECT GuestId, FullName, Email, Phone FROM Guests ORDER BY FullName";
+
+    using var reader = command.ExecuteReader();
+    while (reader.Read())
+    {
+        list.Add((reader.GetInt32(0), reader.GetString(1), reader.GetString(2),
+                  reader.IsDBNull(3) ? null : reader.GetString(3)));
+    }
+    return list;
+}
 
         // Room board: status, guest nga naa sa sulod, ug reservation nga pwede na i-check-in karon
     public List<object> GetRoomBoard()

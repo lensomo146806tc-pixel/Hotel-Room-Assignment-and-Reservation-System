@@ -167,6 +167,7 @@ app.MapGet("/api/guests", (HotelService hotel) =>
 
         return new
         {
+            id = g.Id,
             name = g.Name,
             email = g.Email,
             phone = g.Phone,
@@ -188,13 +189,17 @@ app.MapGet("/api/guests", (HotelService hotel) =>
     return Results.Ok(guests);
 });
 
-// Add a guest
-app.MapPost("/api/guests", (NewGuestRequest request, HotelService hotel) =>
+// Edit a guest (reservations follow automatically because they are linked by GuestId)
+app.MapPut("/api/guests/{id:int}", (int id, NewGuestRequest request, HotelService hotel) =>
 {
     try
     {
-        hotel.AddGuest(request.FullName, request.Email, request.Phone);
-        return Results.Ok(new { message = "Guest added!" });
+        hotel.UpdateGuest(id, request.FullName, request.Email, request.Phone);
+        return Results.Ok(new { message = "Guest updated!" });
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(new { message = ex.Message });
     }
     catch (InvalidOperationException ex)
     {
