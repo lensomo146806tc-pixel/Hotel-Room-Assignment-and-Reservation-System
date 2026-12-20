@@ -221,12 +221,15 @@ app.MapPost("/api/reservations", (NewReservationRequest request, HotelService ho
                                     request.CheckIn, request.CheckOut);
         return Results.Ok(new { message = "Reservation created!", reservationId = id });
     }
-    catch (Exception ex) when (ex is ArgumentException
-                            || ex is InvalidOperationException
-                            || ex is KeyNotFoundException)
-    {
-        return Results.BadRequest(new { message = ex.Message });
-    }
+    catch (InvalidOperationException ex)
+{
+    // Room already booked for those dates (the SQLite trigger blocked it)
+    return Results.Conflict(new { message = ex.Message });
+}
+catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException)
+{
+    return Results.BadRequest(new { message = ex.Message });
+}
 });
 
 // Cancel a reservation
