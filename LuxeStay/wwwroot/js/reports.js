@@ -6,7 +6,6 @@
   const toEl = document.getElementById("repTo");
 
   const peso = n => "₱" + Number(n || 0).toLocaleString("en-PH");
-  const day = d => String(d).slice(0, 10);
   const fmt = d => new Date(d).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" });
   const label = s => s === "CheckedIn" ? "Checked in" : s === "CheckedOut" ? "Checked out" : s;
   const esc = t => {
@@ -19,43 +18,46 @@
     const body = document.getElementById("repBody");
 
     try {
-      const [rRes, sRes] = await Promise.all([
-        fetch("/api/reservations"),
-        fetch("/api/dashboard/stats")
-      ]);
-      if (!rRes.ok || !sRes.ok) throw new Error("Server error");
-
-      const all = await rRes.json();
-      const stats = await sRes.json();
-
-      // Filter pinaagi sa check-in date
       const from = fromEl.value;
       const to = toEl.value;
-      const list = all.filter(r => {
-        const d = day(r.checkIn);
-        return (!from || d >= from) && (!to || d <= to);
-      });
 
-      // Summary cards
-      const revenue = list
-        .filter(r => r.status !== "Cancelled")
-        .reduce((sum, r) => sum + Number(r.totalPrice), 0);
-      const cancelled = list.filter(r => r.status === "Cancelled").length;
+      // The server filters by check-in date and does the counting and revenue totals
+      const query = new URLSearchParams();
+      if (from) query.set("from", from);
+      if (to) query.set("to", to);
+
+      const [rRes, sRes] = await Promise.all([
+        fetch("/api/reports/reservations?" + query),
+        fetch("/api/dashboard/stats")
+      ]);
+      if (rRes.status === 403) throw new Error("Only Admins can view reports.");
+      if (!rRes.ok || !sRes.ok) throw new Error("Server error");
+
+      const report = await rRes.json();
+      const stats = await sRes.json();
+      const list = report.reservations;
+
       const pct = stats.totalRooms === 0
         ? 0
         : Math.round((stats.occupiedRooms / stats.totalRooms) * 100);
 
-      document.getElementById("repTotal").textContent = list.length;
-      document.getElementById("repRevenue").textContent = peso(revenue);
-      document.getElementById("repCancelled").textContent = cancelled;
+      // Summary cards
+      document.getElementById("repTotal").textContent = report.totalReservations;
+      document.getElementById("repRevenue").textContent = peso(report.totalRevenue);
+      document.getElementById("repCancelled").textContent = report.cancelled;
       document.getElementById("repOccupancy").textContent = pct + "%";
       document.getElementById("repOccupancyNote").textContent =
         `${stats.occupiedRooms} of ${stats.totalRooms} rooms occupied`;
 
       // Status breakdown
-      const statuses = ["Confirmed", "CheckedIn", "CheckedOut", "Cancelled"];
-      document.getElementById("repStatus").innerHTML = statuses.map(s =>
-        `<tr><td>${label(s)}</td><td><strong>${list.filter(r => r.status === s).length}</strong></td></tr>`
+      const counts = {
+        Confirmed: report.confirmed,
+        CheckedIn: report.checkedIn,
+        CheckedOut: report.checkedOut,
+        Cancelled: report.cancelled
+      };
+      document.getElementById("repStatus").innerHTML = Object.keys(counts).map(s =>
+        `<tr><td>${label(s)}</td><td><strong>${counts[s]}</strong></td></tr>`
       ).join("");
 
       // Details
