@@ -1,4 +1,7 @@
-
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using LuxeStay.Models;
 using LuxeStay.Services;
 
@@ -7,11 +10,32 @@ var builder = WebApplication.CreateBuilder(args);
 // Register the hotel service.
 builder.Services.AddSingleton<HotelService>();
 builder.Services.AddSingleton<AuthService>();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "luxestay.auth";
+        options.Cookie.HttpOnly = true;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        // API ni, so 401/403 ang i-return, dili redirect
+        options.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+        options.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    // Default: kinahanglan naka-login para sa tanang API endpoints
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+
+    options.AddPolicy("ManageRooms", p => p.RequireClaim("permission", "manage_rooms"));
+    options.AddPolicy("ViewReports", p => p.RequireClaim("permission", "view_reports"));
+});
 
 var app = builder.Build();
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/api/status", () => Results.Ok(new
 {
@@ -38,17 +62,46 @@ app.MapPost("/api/auth/register", (RegisterRequest request, AuthService auth) =>
     {
         return Results.BadRequest(new { message = ex.Message });
     }
-});
+}).AllowAnonymous();
 
 // Sign in
-app.MapPost("/api/auth/login", (LoginRequest request, AuthService auth) =>
+app.MapPost("/api/auth/login", async (LoginRequest request, AuthService auth, HttpContext http) =>
 {
     var user = auth.Login(request.Email, request.Password);
 
     if (user == null)
         return Results.Json(new { message = "Incorrect email or password." }, statusCode: StatusCodes.Status401Unauthorized);
 
+    var account = User.Create(user.UserId, user.FullName, user.Email, user.Role);
+
+    var claims = new List<Claim>
+    {
+        new(ClaimTypes.NameIdentifier, account.UserId.ToString()),
+        new(ClaimTypes.Name, account.FullName),
+        new(ClaimTypes.Email, account.Email),
+        new(ClaimTypes.Role, account.Role)
+    };
+    claims.AddRange(account.Permissions.Select(p => new Claim("permission", p)));
+
+    var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+    await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+
     return Results.Ok(new { message = "Login successful!", user });
+}).AllowAnonymous();
+
+// Kinsa ang naka-login karon (gamit sa dashboard)
+app.MapGet("/api/auth/me", (ClaimsPrincipal principal) => Results.Ok(new
+{
+    fullName = principal.Identity?.Name,
+    email = principal.FindFirst(ClaimTypes.Email)?.Value,
+    role = principal.FindFirst(ClaimTypes.Role)?.Value,
+    permissions = principal.FindAll("permission").Select(c => c.Value)
+}));
+
+app.MapPost("/api/auth/logout", async (HttpContext http) =>
+{
+    await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Ok(new { message = "Logged out." });
 });
 
 // Dashboard statistics
@@ -75,7 +128,7 @@ app.MapPost("/api/rooms", (AddRoomRequest request, HotelService hotel) =>
     {
         return Results.BadRequest(new { message = ex.Message });
     }
-});
+}).RequireAuthorization("ManageRooms");
 
 // Assign a room
 app.MapPost("/api/rooms/{roomNumber:int}/assign", (int roomNumber, HotelService hotel) =>
@@ -96,6 +149,10 @@ app.MapGet("/api/reservations", (HotelService hotel) =>
 {
     return Results.Ok(hotel.GetReservations());
 });
+
+// Reports (Admin ra)
+app.MapGet("/api/reports/reservations", (string? from, string? to, HotelService hotel) =>
+    Results.Ok(hotel.GetReport(from, to))).RequireAuthorization("ViewReports");
 
 app.MapGet("/api/guests", (HotelService hotel) =>
 {
