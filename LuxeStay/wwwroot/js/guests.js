@@ -147,10 +147,11 @@ document.addEventListener("DOMContentLoaded", () => {
         })
       });
 
-      const data = await res.json();
+      let data = {};
+      try { data = await res.json(); } catch { /* empty body */ }
       if (!res.ok) {
-        errEl.textContent = data.message || (isEdit ? "Failed to update guest." : "Failed to add guest.");
-        return;
+      errEl.textContent = data.message || `Request failed (${res.status}).`;
+      return;
       }
 
       const savedEmail = emailEl.value.trim();
