@@ -189,6 +189,24 @@ app.MapGet("/api/guests", (HotelService hotel) =>
     return Results.Ok(guests);
 });
 
+// Add a new guest
+app.MapPost("/api/guests", (NewGuestRequest request, HotelService hotel) =>
+{
+    try
+    {
+        hotel.AddGuest(request.FullName, request.Email, request.Phone);
+        return Results.Ok(new { message = "Guest added!" });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { message = ex.Message });   // duplicate email
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+});
+
 // Edit a guest (reservations follow automatically because they are linked by GuestId)
 app.MapPut("/api/guests/{id:int}", (int id, NewGuestRequest request, HotelService hotel) =>
 {
